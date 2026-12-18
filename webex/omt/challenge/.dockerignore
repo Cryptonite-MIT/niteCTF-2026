@@ -1,0 +1,4 @@
+Public/
+app/node_modules
+bot/node_modules
+npm-debug.log

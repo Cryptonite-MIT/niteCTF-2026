@@ -1,0 +1,29 @@
+<%- include('partials/header', { title: 'New Note', user }) %>
+
+<div class="container">
+  <div class="editor-container">
+    <div class="editor-header">
+      <a href="/notes" class="btn btn-ghost btn-sm">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+          <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+        </svg>
+        Back
+      </a>
+      <h2>New Note</h2>
+    </div>
+
+    <% if (error) { %>
+      <div class="form-error"><%= error %></div>
+    <% } %>
+
+    <form method="POST" action="/notes/new" class="editor-form">
+      <input type="text" name="title" class="editor-title-input" placeholder="Give it a title..." required autofocus maxlength="200">
+      <textarea name="content" class="editor-content" placeholder="Write something..."></textarea>
+      <div class="editor-actions">
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

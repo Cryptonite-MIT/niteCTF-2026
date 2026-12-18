@@ -1,0 +1,10 @@
+{
+  "name": "palimpsest-archivist",
+  "version": "1.0.0",
+  "private": true,
+  "main": "bot.js",
+  "dependencies": {
+    "puppeteer-core": "24.43.1",
+    "redis": "4.7.0"
+  }
+}

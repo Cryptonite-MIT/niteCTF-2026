@@ -1,0 +1,17 @@
+services:
+  kvyam:
+    image: kvyam-nc:latest
+    build:
+      dockerfile: Dockerfile
+      network: host
+    devices:
+      - /dev/kvm:/dev/kvm
+    ports:
+      - "${KVYAM_PORT:-4444}:4444"
+    environment:
+      FLAG: "${FLAG:?set FLAG to the challenge flag}"
+      KVYAM_FIXED: "${KVYAM_FIXED:-0}"
+    security_opt:
+      - seccomp=unconfined
+    tmpfs:
+      - /tmp

@@ -1,0 +1,44 @@
+services:
+  app:
+    build: .
+    init: true
+    command:
+      - gunicorn
+      - --bind
+      - 0.0.0.0:3000
+      - --workers
+      - '1'
+      - --threads
+      - '16'
+      - --access-logfile
+      - '-'
+      - --error-logfile
+      - '-'
+      - index:app
+    environment:
+      FLAG: ${FLAG:?Set FLAG in .env}
+      MOD_TOKEN: ${MOD_TOKEN:?Set MOD_TOKEN in .env}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      BOT_API_TOKEN: ${BOT_API_TOKEN:?Set BOT_API_TOKEN in .env}
+      PUBLIC_ORIGIN: http://localhost:3000
+      BOT_URL: http://localhost:4000
+    ports:
+      - '3000:3000'
+    volumes:
+      - app-data:/app/data
+    restart: unless-stopped
+
+  bot:
+    build: ./bot
+    init: true
+    network_mode: "service:app"
+    environment:
+      BOT_API_TOKEN: ${BOT_API_TOKEN:?Set BOT_API_TOKEN in .env}
+      DEFAULT_MOD_TOKEN: ${MOD_TOKEN:?Set MOD_TOKEN in .env}
+      ALLOWED_ORIGINS: http://localhost:3000
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  app-data:

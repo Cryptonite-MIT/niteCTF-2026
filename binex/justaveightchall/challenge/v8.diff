@@ -1,0 +1,127 @@
+diff --git a/src/codegen/handler-table.cc b/src/codegen/handler-table.cc
+index e1c1f6aab01..0a2d59f39c7 100644
+--- a/src/codegen/handler-table.cc
++++ b/src/codegen/handler-table.cc
+@@ -87,7 +87,7 @@ int HandlerTable::GetRangeHandlerBitfield(int index) const {
+ }
+ 
+ int HandlerTable::GetRangeHandler(int index) const {
+-  return HandlerOffsetField::decode(GetRangeHandlerBitfield(index));
++  return RangeHandlerOffsetField::decode(GetRangeHandlerBitfield(index));
+ }
+ 
+ int HandlerTable::GetRangeData(int index) const {
+@@ -141,7 +141,7 @@ void HandlerTable::SetRangeEnd(int index, int value) {
+ 
+ void HandlerTable::SetRangeHandler(int index, int handler_offset,
+                                    CatchPrediction prediction) {
+-  int value = HandlerOffsetField::encode(handler_offset) |
++  int value = RangeHandlerOffsetField::encode(handler_offset) |
+               HandlerWasUsedField::encode(false) |
+               HandlerPredictionField::encode(prediction);
+   int offset = index * kRangeEntrySize + kRangeHandlerIndex;
+diff --git a/src/codegen/handler-table.h b/src/codegen/handler-table.h
+index 7e20b8f93fe..12d5c09bc7c 100644
+--- a/src/codegen/handler-table.h
++++ b/src/codegen/handler-table.h
+@@ -149,6 +149,7 @@ class V8_EXPORT_PRIVATE HandlerTable {
+   using HandlerPredictionField = base::BitField<CatchPrediction, 0, 3>;
+   using HandlerWasUsedField = HandlerPredictionField::Next<bool, 1>;
+   using HandlerOffsetField = HandlerWasUsedField::Next<int, 28>;
++  using RangeHandlerOffsetField = HandlerWasUsedField::Next<int, 24>;
+ 
+  public:
+   static const int kLazyDeopt = HandlerOffsetField::kMax;
+diff --git a/src/d8/d8.cc b/src/d8/d8.cc
+index 1dd3eb4517d..44db1df9a15 100644
+--- a/src/d8/d8.cc
++++ b/src/d8/d8.cc
+@@ -4150,6 +4150,20 @@ Local<ObjectTemplate> Shell::CreateGlobalTemplate(Isolate* isolate) {
+   Local<ObjectTemplate> global_template = ObjectTemplate::New(isolate);
+   global_template->Set(Symbol::GetToStringTag(isolate),
+                        String::NewFromUtf8Literal(isolate, "global"));
++
++  if (std::getenv("V8CHAL") != nullptr) {
++    global_template->Set(isolate, "print",
++                         FunctionTemplate::New(isolate, Print));
++    global_template->Set(isolate, "readline",
++                         FunctionTemplate::New(isolate, ReadLine));
++#if V8_ENABLE_WEBASSEMBLY
++    global_template->Set(
++        isolate, "serializeModule",
++        FunctionTemplate::New(isolate, WasmSerializeModule));
++#endif  // V8_ENABLE_WEBASSEMBLY
++    return global_template;
++  }
++
+   global_template->Set(isolate, "version",
+                        FunctionTemplate::New(isolate, Version));
+ 
+diff --git a/src/runtime/runtime-wasm.cc b/src/runtime/runtime-wasm.cc
+index cd544642488..c6aa9b08fc9 100644
+--- a/src/runtime/runtime-wasm.cc
++++ b/src/runtime/runtime-wasm.cc
+@@ -27,8 +27,10 @@
+ #include "src/wasm/wasm-debug.h"
+ #include "src/wasm/wasm-engine.h"
+ #include "src/wasm/wasm-export-wrapper-cache.h"
++#include "src/wasm/wasm-features.h"
+ #include "src/wasm/wasm-objects.h"
+ #include "src/wasm/wasm-opcodes-inl.h"
++#include "src/wasm/wasm-serialization.h"
+ #include "src/wasm/wasm-subtyping.h"
+ #include "src/wasm/wasm-value.h"
+ 
+@@ -124,6 +126,40 @@ Tagged<Object> ThrowWasmError(
+ }
+ }  // namespace
+ 
++RUNTIME_FUNCTION(Runtime_DeserializeWasmModule) {
++  DCHECK_EQ(args.length(), 2);
++  HandleScope scope(isolate);
++
++  if (!IsJSArrayBuffer(args[0]) || !IsJSTypedArray(args[1])) {
++    return ReadOnlyRoots(isolate).undefined_value();
++  }
++  DirectHandle<JSArrayBuffer> serialized(Cast<JSArrayBuffer>(args[0]), isolate);
++  DirectHandle<JSTypedArray> wire(Cast<JSTypedArray>(args[1]), isolate);
++
++  if (serialized->was_detached() || wire->WasDetached()) {
++    return ReadOnlyRoots(isolate).undefined_value();
++  }
++
++  DirectHandle<JSArrayBuffer> wire_buffer = wire->GetBuffer(isolate);
++  base::Vector<const uint8_t> wire_vec{
++      reinterpret_cast<const uint8_t*>(wire_buffer->backing_store()) +
++          wire->byte_offset(),
++      wire->byte_length()};
++  base::Vector<const uint8_t> serialized_vec{
++      reinterpret_cast<const uint8_t*>(serialized->backing_store()),
++      serialized->byte_length()};
++
++  wasm::CompileTimeImports compile_imports{};
++  MaybeDirectHandle<WasmModuleObject> maybe_module =
++      wasm::DeserializeNativeModule(isolate, serialized_vec, wire_vec,
++                                    compile_imports, {});
++  DirectHandle<WasmModuleObject> module;
++  if (!maybe_module.ToHandle(&module)) {
++    return ReadOnlyRoots(isolate).undefined_value();
++  }
++  return *module;
++}
++
+ RUNTIME_FUNCTION(Runtime_WasmGenericWasmToJSObject) {
+   SealHandleScope seal_handle_scope(isolate);
+   DCHECK_EQ(1, args.length());
+diff --git a/src/runtime/runtime.h b/src/runtime/runtime.h
+index adeb4a662b9..b16dc714494 100644
+--- a/src/runtime/runtime.h
++++ b/src/runtime/runtime.h
+@@ -754,6 +754,7 @@ constexpr bool CanTriggerGC(T... properties) {
+   F(WasmSubstring, 3, 1)                      \
+   F(WasmConfigureAllPrototypes, 4, 1)         \
+   F(WasmConfigureAllPrototypesOpt, 3, 1)      \
++  F(DeserializeWasmModule, 2, 1)              \
+   F(DebugCollectWasmCoverage, 0, 1)
+ 
+ #define FOR_EACH_INTRINSIC_WASM_TEST(F, I)                      \

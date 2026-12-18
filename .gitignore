@@ -1,0 +1,11 @@
+.directory
+.vscode
+__pycache__
+.DS_Store
+node_modules/
+venv
+.idea
+.vercel*
+build/
+tempCodeRunnerFile*
+*.Identifier

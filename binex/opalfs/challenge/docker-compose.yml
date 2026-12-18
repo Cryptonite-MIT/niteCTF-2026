@@ -1,0 +1,18 @@
+services:
+  opalfs:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: opalfs-host
+    restart: unless-stopped
+    ports:
+      - "1337:1337"
+    devices:
+      - "/dev/kvm:/dev/kvm"
+    environment:
+      FLAG: "${FLAG:?set FLAG in the environment before deploying}"
+      TIMEOUT: "${TIMEOUT:-300}"
+      MAX_CONN: "${MAX_CONN:-16}"
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: 6g

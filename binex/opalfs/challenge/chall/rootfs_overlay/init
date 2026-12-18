@@ -1,0 +1,24 @@
+#!/bin/sh
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t proc none /proc
+mount -t sysfs none /sys
+mount -t devtmpfs none /dev
+mount -t tmpfs -o mode=1777 none /tmp
+insmod /opalfs.ko
+mkdir -p /mnt/opalfs
+mount -t opalfs -o flush_delay_ms=10 none /mnt/opalfs
+chown 0:0 /flag && chmod 400 /flag
+echo 2 > /proc/sys/kernel/kptr_restrict
+echo 1 > /proc/sys/kernel/dmesg_restrict
+echo 2 > /proc/sys/kernel/perf_event_paranoid
+echo 2 > /proc/sys/kernel/io_uring_disabled
+chmod 700 /sys/kernel/slab 2>/dev/null
+if [ -x /devtest ] && grep -q opalfs_dev /proc/cmdline; then
+  cat /sys/kernel/slab/opalfs_extent/order /sys/kernel/slab/opalfs_extent/objs_per_slab /sys/kernel/slab/opalfs_extent/min_partial /sys/kernel/slab/opalfs_extent/cpu_partial 2>/dev/null | tr '\n' ' '; echo
+  if grep -q opalfs_root /proc/cmdline; then /devtest; else su -s /bin/sh ctf -c /devtest; fi
+  poweroff -f
+fi
+echo "opalfs is mounted at /mnt/opalfs. Good luck."
+cd /tmp
+setsid cttyhack su -s /bin/sh ctf
+poweroff -f

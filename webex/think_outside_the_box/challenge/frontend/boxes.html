@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>My boxes - Boxes</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="boxes">
+  <h1>My boxes</h1>
+  <div id="identity">checking identity...</div>
+
+  <h2>Box bank</h2>
+  <div id="box_bank" class="bank">
+    <div class="box" id="box-0"><div class="box-name">Box 0</div><div class="box-state">?</div></div>
+    <div class="box" id="box-1"><div class="box-name">Box 1</div><div class="box-state">?</div></div>
+    <div class="box" id="box-2"><div class="box-name">Box 2</div><div class="box-state">?</div></div>
+    <div class="box" id="box-3"><div class="box-name">Box 3</div><div class="box-state">?</div></div>
+  </div>
+
+  <h2>Store box</h2>
+  <form id="store_form">
+    <label>boxId <input id="store_id" type="number" value="0" min="0" max="3"></label>
+    <label>boxValue <input id="store_value" size="40"></label>
+    <button type="submit">storeBox</button>
+  </form>
+
+  <h2>Unset box</h2>
+  <form id="unset_form">
+    <label>boxId <input id="unset_id" type="number" value="0" min="0" max="3"></label>
+    <button type="submit">unsetBox</button>
+  </form>
+
+  <h2>Read box (needs your password)</h2>
+  <form id="read_form">
+    <label>boxId <input id="read_id" type="number" value="3" min="0" max="3"></label>
+    <label>password <input id="read_password" type="password"></label>
+    <button type="submit">readBoxData</button>
+  </form>
+  <pre id="read_out"></pre>
+
+  <h2>Integrity check</h2>
+  <p>Verifies your account and restores missing boxes to their default content.</p>
+  <button id="integrity" type="button">Run integrity check</button>
+  <pre id="flow_out"></pre>
+
+  <h2>Report a problem to admin</h2>
+  <p>Admin will open the URL you submit to review it.</p>
+  <form id="admin_url_form">
+    <label>URL <input id="admin_url" size="60" placeholder=" "></label>
+    <button type="submit">Send to admin</button>
+  </form>
+  <pre id="admin_url_out"></pre>
+
+  <p><a href="/index.html">home</a></p>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+services:
+  kawaii-notes:
+    build: .
+    environment:
+      - FLAG=${FLAG:-nite{l0l}}
+      - PORT=3000
+      - CHALLENGE_HOST=${CHALLENGE_HOST:-localhost}
+      - SECRET_SEED=${SECRET_SEED:-}
+    ports:
+      - "${PORT:-3333}:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1024M
+    restart: unless-stopped
+    tmpfs:
+      - /tmp:size=100M
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

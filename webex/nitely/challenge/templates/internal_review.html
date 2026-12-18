@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Internal review{% endblock %}
+{% block content %}
+<h1>Internal review</h1>
+<p class="muted">Resources for the review bot.</p>
+{% for link in links %}
+<article class="card">
+  <h2>{{ link.label }}</h2>
+  <code>{{ link.value }}</code>
+</article>
+{% else %}
+<p class="muted">No resources configured.</p>
+{% endfor %}
+{% endblock %}

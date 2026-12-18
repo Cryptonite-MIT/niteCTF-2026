@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}nitely{% endblock %}</title>
+<link class="preview-runtime" href="{{ url_for('preview_runtime') }}">
+<script src="{{ url_for('static', filename='preview-bootstrap.js') }}" defer></script>
+<link rel="preload" href="{{ url_for('static', filename='fonts/space-grotesk-600.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="masthead">
+  <span class="wordmark">nitely</span>
+  <span class="tagline">turn your normal looking URLs into suspicious ones</span>
+</header>
+{% if is_mod %}
+<nav>
+  <a href="{{ url_for('internal_review') }}">Internal review</a>
+</nav>
+{% endif %}
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+    <p class="flash flash-{{ category }}">{{ message }}</p>
+    {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

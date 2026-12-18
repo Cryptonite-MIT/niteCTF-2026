@@ -1,0 +1,15 @@
+.git
+.gitignore
+node_modules
+bot
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.env
+.env.*
+*.sqlite3
+*.sqlite3-*
+public
+Dockerfile*
+docker-compose.yml
+*.md

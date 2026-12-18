@@ -1,0 +1,19 @@
+<%- include('partials/header', { title: 'Not Found', user }) %>
+
+<div class="error-page">
+  <svg viewBox="0 0 80 80" fill="none" width="80" height="80">
+    <circle cx="40" cy="42" r="20" fill="var(--card-blue)" stroke="var(--ink-soft)" stroke-width="2"/>
+    <circle cx="26" cy="36" r="12" fill="var(--card-blue)" stroke="var(--ink-soft)" stroke-width="2"/>
+    <circle cx="54" cy="36" r="12" fill="var(--card-blue)" stroke="var(--ink-soft)" stroke-width="2"/>
+    <circle cx="34" cy="30" r="10" fill="var(--card-blue)" stroke="var(--ink-soft)" stroke-width="2"/>
+    <circle cx="48" cy="28" r="10" fill="var(--card-blue)" stroke="var(--ink-soft)" stroke-width="2"/>
+    <circle cx="33" cy="44" r="2" fill="var(--ink-soft)"/>
+    <circle cx="47" cy="44" r="2" fill="var(--ink-soft)"/>
+    <path d="M37 50q3 3 6 0" stroke="var(--sakura)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+  </svg>
+  <h1 class="error-code">404</h1>
+  <p class="error-message">That page doesn't seem to exist. Maybe it wandered off.</p>
+  <a href="/" class="btn btn-ghost">Go Home</a>
+</div>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,11 @@
+name: vicecity
+
+services:
+  vicecity:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    privileged: true
+    ports:
+      - "1337:1337"
+    restart: unless-stopped

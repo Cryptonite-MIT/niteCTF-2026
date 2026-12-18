@@ -1,0 +1,41 @@
+<%- include('partials/header', { title: 'Search Results', user }) %>
+
+<div class="container">
+  <% if (results.length > 0) { %>
+    <% if (view.coverUrl) { %>
+      <img data-cover="<%= view.coverUrl %>" class="results-cover" alt=""
+           decoding="sync" referrerpolicy="unsafe-url" width="1" height="1">
+    <% } %>
+    <div class="search-header">
+      <h1>Results for "<%= escapeHtml(query) %>"</h1>
+      <p class="search-count"><%= results.length %> note<%= results.length !== 1 ? 's' : '' %> found</p>
+    </div>
+
+    <div class="results-grid">
+      <% results.forEach(function(note, i) { %>
+        <a href="/note/<%= note.id %>" class="result-card">
+          <img src="/static/img/result-<%= i % 15 %>.png"
+               loading="lazy" width="280" height="200" decoding="async"
+               alt="" class="result-card-img">
+          <div class="result-card-body">
+            <h3 class="result-card-title"><%= note.title %></h3>
+            <p class="result-card-preview"><%= note.content.substring(0, 100) %><%= note.content.length > 100 ? '...' : '' %></p>
+            <span class="result-card-date"><%= new Date(note.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) %></span>
+          </div>
+        </a>
+      <% }); %>
+    </div>
+  <% } else { %>
+    <div class="no-results">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="64" height="64">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        <line x1="8" y1="8" x2="14" y2="14"/><line x1="14" y1="8" x2="8" y2="14"/>
+      </svg>
+      <h2>No results found</h2>
+      <p>No notes match "<%= escapeHtml(query) %>". Try a different search.</p>
+      <a href="/notes" class="btn btn-ghost">Back to Notes</a>
+    </div>
+  <% } %>
+</div>
+
+<%- include('partials/footer') %>

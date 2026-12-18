@@ -1,0 +1,28 @@
+<%- include('partials/header', { title: 'Create Account', user: null }) %>
+
+<div class="auth-container">
+  <div class="auth-card">
+    <h2>Create your space</h2>
+    <p class="auth-subtitle">Sign up and start taking notes</p>
+
+    <% if (error) { %>
+      <div class="form-error"><%= error %></div>
+    <% } %>
+
+    <form method="POST" action="/register" class="auth-form">
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" class="form-input" placeholder="Choose a username" required autofocus minlength="3" maxlength="32">
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" class="form-input" placeholder="Choose a password" required minlength="6">
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">Create Account</button>
+    </form>
+
+    <p class="auth-link">Already have an account? <a href="/login">Sign in</a></p>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

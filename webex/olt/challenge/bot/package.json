@@ -1,0 +1,10 @@
+{
+  "name": "tessera-reviewer",
+  "version": "1.0.0",
+  "private": true,
+  "main": "bot.js",
+  "dependencies": {
+    "puppeteer-core": "21.11.0",
+    "redis": "4.7.0"
+  }
+}

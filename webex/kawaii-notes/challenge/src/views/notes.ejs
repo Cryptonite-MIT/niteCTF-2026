@@ -1,0 +1,39 @@
+<%- include('partials/header', { title: 'My Notes', user }) %>
+
+<div class="container">
+  <div class="notes-header">
+    <h1>My Notes</h1>
+    <a href="/notes/new" class="btn btn-primary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      New Note
+    </a>
+  </div>
+
+  <% if (notes.length === 0) { %>
+    <div class="empty-state">
+      <svg viewBox="0 0 80 80" fill="none" width="80" height="80">
+        <rect x="16" y="10" width="44" height="56" rx="6" fill="var(--card-lav)" stroke="var(--ink-soft)" stroke-width="2"/>
+        <line x1="26" y1="28" x2="50" y2="28" stroke="var(--miku)" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="26" y1="38" x2="46" y2="38" stroke="var(--miku)" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="26" y1="48" x2="40" y2="48" stroke="var(--miku)" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <h3>Nothing here yet</h3>
+      <p>Create your first note to get started.</p>
+      <a href="/notes/new" class="btn btn-primary">New Note</a>
+    </div>
+  <% } else { %>
+    <div class="notes-grid">
+      <% notes.forEach(function(note) { %>
+        <a href="/note/<%= note.id %>" class="note-card" data-note-id="<%= note.id %>">
+          <h3 class="note-card-title"><%= note.title %></h3>
+          <p class="note-card-preview"><%= note.content.substring(0, 120) %><%= note.content.length > 120 ? '...' : '' %></p>
+          <span class="note-card-date"><%= new Date(note.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %></span>
+        </a>
+      <% }); %>
+    </div>
+  <% } %>
+</div>
+
+<%- include('partials/footer') %>

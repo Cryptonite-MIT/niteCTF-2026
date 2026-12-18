@@ -1,0 +1,10 @@
+name: babylon2
+
+services:
+  babylon2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "1337:1337"
+    restart: unless-stopped

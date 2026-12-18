@@ -1,0 +1,13 @@
+services:
+  silk-road:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: silk-road:latest
+    init: true
+    environment:
+      FLAG: ${FLAG:?Set FLAG in .env}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Set ADMIN_TOKEN in .env}
+    ports:
+      - '9090:9090'
+    restart: unless-stopped

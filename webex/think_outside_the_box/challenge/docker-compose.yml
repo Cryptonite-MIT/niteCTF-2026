@@ -1,0 +1,49 @@
+services:
+  boxes-challenge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+    environment:
+      PORT: ${PORT:-3000}
+      BOT_URL: http://boxes-bot:${BOT_PORT:-4000}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://boxes.local:3000}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env - same value on both services}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?Set ADMIN_USERNAME in .env - same value on both services}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env - same value on both services}
+      ADMIN_BOX_SECRET: ${ADMIN_BOX_SECRET:-ZmxhZ3tTRVRfRkxBR19CRUZPUkVfSE9TVElOR30=}
+      SUBMIT_COOLDOWN_MS: ${SUBMIT_COOLDOWN_MS:-15000}
+      BOT_REQUEST_TIMEOUT_MS: ${BOT_REQUEST_TIMEOUT_MS:-75000}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
+    depends_on:
+      boxes-bot:
+        condition: service_healthy
+    networks:
+      challenge-net:
+        aliases:
+          - ${PUBLIC_HOSTNAME:-boxes.local}
+    restart: unless-stopped
+
+  boxes-bot:
+    build:
+      context: ./boxes-bot
+      dockerfile: Dockerfile
+    container_name: boxes-bot
+    environment:
+      BOT_PORT: ${BOT_PORT:-4000}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://boxes.local:3000}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?Set ADMIN_USERNAME in .env - same value on both services}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env - same value on both services}
+      BOT_VISIT_TIMEOUT_MS: ${BOT_VISIT_TIMEOUT_MS:-30000}
+      BOT_RATE_LIMIT: ${BOT_RATE_LIMIT:-1}
+      BOT_RATE_WINDOW_SECONDS: ${BOT_RATE_WINDOW_SECONDS:-15}
+    networks:
+      challenge-net:
+        aliases:
+          - boxes-bot
+    restart: unless-stopped
+
+networks:
+  challenge-net:
+    driver: bridge

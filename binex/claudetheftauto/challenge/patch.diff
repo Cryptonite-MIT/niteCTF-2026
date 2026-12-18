@@ -1,0 +1,391 @@
+diff --git a/src/d8/d8.cc b/src/d8/d8.cc
+index 81157e14f7b..b97c3d51861 100644
+--- a/src/d8/d8.cc
++++ b/src/d8/d8.cc
+@@ -76,10 +76,20 @@
+ #include "src/interpreter/interpreter.h"
+ #include "src/logging/counters.h"
+ #include "src/logging/log-file.h"
++#include "src/objects/fixed-array-inl.h"
++#include "src/objects/fixed-array.h"
++#include "src/objects/fixed-primitive-array-inl.h"
++#include "src/objects/js-array-inl.h"
+ #include "src/objects/js-array.h"
++#include "src/objects/js-objects-inl.h"
++#include "src/objects/js-objects.h"
+ #include "src/objects/managed-inl.h"
+ #include "src/objects/objects-inl.h"
+ #include "src/objects/objects.h"
++#include "src/sandbox/external-pointer-inl.h"
++#include "src/sandbox/external-pointer.h"
++#include "src/sandbox/isolate-inl.h"
++#include "src/sandbox/isolate.h"
+ #include "src/parsing/parse-info.h"
+ #include "src/parsing/parsing.h"
+ #include "src/parsing/scanner-character-streams.h"
+@@ -126,6 +136,14 @@
+ #include <sys/mman.h>  // For MultiMappedAllocator.
+ #endif
+ 
++#if defined(V8_OS_LINUX) && defined(__x86_64__)
++#include <linux/filter.h>
++#include <linux/seccomp.h>
++#include <stddef.h>
++#include <sys/prctl.h>
++#include <sys/syscall.h>
++#endif
++
+ #if defined(V8_OS_WIN)
+ #include <windows.h>
+ #else
+@@ -4790,6 +4808,312 @@ Local<FunctionTemplate> Shell::CreateNodeTemplates(
+   return div_element;
+ }
+ 
++
++constexpr v8::ExternalPointerTypeTag kPlayerStateExternalTag = 9;
++constexpr uint64_t kMaxSnapshotTransfer = 0x10000;
++constexpr uint64_t kSnapshotHeaderBytes = 0x40;
++constexpr i::ExternalPointerTag kPlayerStateInternalTag =
++    static_cast<i::ExternalPointerTag>(
++        static_cast<uint32_t>(i::kFirstExternalTypeTag) +
++        static_cast<uint32_t>(kPlayerStateExternalTag));
++
++bool GetPlayerState(Local<Context> context, Local<Object> object, uint8_t** data,
++                   size_t* size, Local<External>* external) {
++  if (object->InternalFieldCount() < 2) return false;
++  Local<Value> external_value = Local<Value>::Cast(object->GetInternalField(0));
++  if (!external_value->IsExternal()) return false;
++  Local<External> ext = external_value.As<External>();
++  Local<Value> size_value = Local<Value>::Cast(object->GetInternalField(1));
++  if (!size_value->IsNumber()) return false;
++  double double_size = size_value.As<Number>()->Value();
++  if (double_size < 0) return false;
++  *data = static_cast<uint8_t*>(ext->Value(kPlayerStateExternalTag));
++  *size = static_cast<size_t>(double_size);
++  if (external != nullptr) *external = ext;
++  return true;
++}
++
++void PlayerStateNew(const FunctionCallbackInfo<Value>& info) {
++  Isolate* isolate = info.GetIsolate();
++  Local<Context> context = isolate->GetCurrentContext();
++  if (!info.IsConstructCall()) {
++    ThrowError(isolate, "PlayerState must be constructed with new");
++    return;
++  }
++  int64_t requested_size = info[0]->IntegerValue(context).FromMaybe(-1);
++  if (requested_size <= 0 || requested_size > 0x10000000) {
++    ThrowError(isolate, "PlayerState size is invalid");
++    return;
++  }
++  size_t total_size =
++      static_cast<size_t>(requested_size) + kSnapshotHeaderBytes;
++  uint8_t* base = static_cast<uint8_t*>(calloc(1, total_size));
++  if (base == nullptr) {
++    ThrowError(isolate, "PlayerState allocation failed");
++    return;
++  }
++  // Snapshot header: version and payload size.
++  reinterpret_cast<uint64_t*>(base)[0] = 1;
++  reinterpret_cast<uint64_t*>(base)[1] = static_cast<uint64_t>(requested_size);
++  uint8_t* data = base + kSnapshotHeaderBytes;
++  Local<External> external = External::New(isolate, data, kPlayerStateExternalTag);
++  Local<Object> self = info.This();
++  self->SetInternalField(0, external);
++  self->SetInternalField(1, Number::New(isolate, static_cast<double>(requested_size)));
++  // Internal field 2 holds an inline mirror of the backing pointer, encoded
++  // as the raw IEEE-754 bit pattern of a double, for fast buffer adoption.
++  double pointer_bits = 0;
++  uint64_t pointer_value = reinterpret_cast<uint64_t>(data);
++  memcpy(&pointer_bits, &pointer_value, sizeof(pointer_bits));
++  self->SetInternalField(2, Number::New(isolate, pointer_bits));
++  info.GetReturnValue().Set(self);
++}
++
++void PlayerStateRead64(const FunctionCallbackInfo<Value>& info) {
++  Isolate* isolate = info.GetIsolate();
++  Local<Context> context = isolate->GetCurrentContext();
++  uint8_t* data = nullptr;
++  size_t size = 0;
++  if (!GetPlayerState(context, info.This(), &data, &size, nullptr)) {
++    ThrowError(isolate, "getStat called on invalid PlayerState");
++    return;
++  }
++  int64_t offset = info[0]->IntegerValue(context).FromMaybe(-1);
++  if (offset < 0 || static_cast<uint64_t>(offset) + 8 > size) {
++    ThrowError(isolate, "getStat out of bounds");
++    return;
++  }
++  uint64_t value = 0;
++  memcpy(&value, data + offset, sizeof(value));
++  info.GetReturnValue().Set(BigInt::NewFromUnsigned(isolate, value));
++}
++
++void PlayerStateWrite64(const FunctionCallbackInfo<Value>& info) {
++  Isolate* isolate = info.GetIsolate();
++  Local<Context> context = isolate->GetCurrentContext();
++  uint8_t* data = nullptr;
++  size_t size = 0;
++  if (!GetPlayerState(context, info.This(), &data, &size, nullptr)) {
++    ThrowError(isolate, "setStat called on invalid PlayerState");
++    return;
++  }
++  if (info.Length() < 2 || !info[1]->IsBigInt()) {
++    ThrowError(isolate, "setStat expects a BigInt value");
++    return;
++  }
++  int64_t offset = info[0]->IntegerValue(context).FromMaybe(-1);
++  if (offset < 0 || static_cast<uint64_t>(offset) + 8 > size) {
++    ThrowError(isolate, "setStat out of bounds");
++    return;
++  }
++  uint64_t value = info[1].As<BigInt>()->Uint64Value();
++  memcpy(data + offset, &value, sizeof(value));
++}
++
++void PlayerStateCopyInto(const FunctionCallbackInfo<Value>& info) {
++  Isolate* isolate = info.GetIsolate();
++  Local<Context> context = isolate->GetCurrentContext();
++  uint8_t* data = nullptr;
++  size_t size = 0;
++  if (!GetPlayerState(context, info.This(), &data, &size, nullptr)) {
++    ThrowError(isolate, "syncTo called on invalid PlayerState");
++    return;
++  }
++  if (info.Length() < 2 || !info[0]->IsArray()) {
++    ThrowError(isolate, "syncTo expects an Array and a stat count");
++    return;
++  }
++  int64_t count = info[1]->IntegerValue(context).FromMaybe(-1);
++  if (count < 0 ||
++      static_cast<uint64_t>(count) * sizeof(double) >
++          kMaxSnapshotTransfer ||
++      static_cast<uint64_t>(count) * sizeof(double) > size) {
++    ThrowError(isolate, "invalid snapshot size");
++    return;
++  }
++  auto array = i::Cast<i::JSArray>(Utils::OpenHandle(*info[0].As<Array>()));
++  i::Tagged<i::FixedArrayBase> elements = array->elements();
++  if (!i::IsFixedDoubleArray(elements)) {
++    ThrowError(isolate, "syncTo expects a packed double array");
++    return;
++  }
++  // Account for the snapshot header when sizing the patch window.
++  uint64_t snapshot_bytes =
++      static_cast<uint64_t>(i::Object::NumberValue(array->length())) *
++      sizeof(double);
++  if (static_cast<uint64_t>(count) * sizeof(double) >
++      snapshot_bytes + kSnapshotHeaderBytes) {
++    ThrowError(isolate, "invalid snapshot size");
++    return;
++  }
++  i::Tagged<i::FixedDoubleArray> doubles =
++      i::Cast<i::FixedDoubleArray>(elements);
++  const double* source = reinterpret_cast<const double*>(data);
++  for (int64_t i = 0; i < count; ++i) {
++    doubles->set(static_cast<uint32_t>(i), source[i]);
++  }
++}
++
++void PlayerStateCopyInto32(const FunctionCallbackInfo<Value>& info) {
++  Isolate* isolate = info.GetIsolate();
++  Local<Context> context = isolate->GetCurrentContext();
++  uint8_t* data = nullptr;
++  size_t size = 0;
++  if (!GetPlayerState(context, info.This(), &data, &size, nullptr)) {
++    ThrowError(isolate, "patchSlot32 called on invalid PlayerState");
++    return;
++  }
++  if (info.Length() < 3 || !info[0]->IsArray()) {
++    ThrowError(isolate, "patchSlot32 expects an Array, offset, and count");
++    return;
++  }
++  int64_t offset = info[1]->IntegerValue(context).FromMaybe(-1);
++  int64_t count = info[2]->IntegerValue(context).FromMaybe(-1);
++  uint64_t transfer_size = static_cast<uint64_t>(count) * sizeof(uint32_t);
++  if (offset < 0 || count < 0 || transfer_size > size ||
++      static_cast<uint64_t>(offset) > kMaxSnapshotTransfer ||
++      transfer_size > kMaxSnapshotTransfer -
++                          static_cast<uint64_t>(offset)) {
++    ThrowError(isolate, "invalid snapshot patch");
++    return;
++  }
++  auto array = i::Cast<i::JSArray>(Utils::OpenHandle(*info[0].As<Array>()));
++  i::Tagged<i::FixedArrayBase> elements = array->elements();
++  if (!i::IsFixedDoubleArray(elements)) {
++    ThrowError(isolate, "patchSlot32 expects a packed double array");
++    return;
++  }
++  // Account for the snapshot header when sizing the patch window.
++  uint64_t snapshot_bytes =
++      static_cast<uint64_t>(i::Object::NumberValue(array->length())) *
++      sizeof(double);
++  if (static_cast<uint64_t>(offset) + transfer_size >
++      snapshot_bytes + kSnapshotHeaderBytes) {
++    ThrowError(isolate, "invalid snapshot patch");
++    return;
++  }
++  uint8_t* destination = reinterpret_cast<uint8_t*>(
++      elements.address() + i::FixedArrayBase::kHeaderSize + offset);
++  memcpy(destination, data, static_cast<size_t>(count) * sizeof(uint32_t));
++}
++
++void PlayerStateCopyFrom32(const FunctionCallbackInfo<Value>& info) {
++  Isolate* isolate = info.GetIsolate();
++  Local<Context> context = isolate->GetCurrentContext();
++  uint8_t* data = nullptr;
++  size_t size = 0;
++  if (!GetPlayerState(context, info.This(), &data, &size, nullptr)) {
++    ThrowError(isolate, "readSlot32 called on invalid PlayerState");
++    return;
++  }
++  if (info.Length() < 3 || !info[0]->IsArray()) {
++    ThrowError(isolate, "readSlot32 expects an Array, offset, and count");
++    return;
++  }
++  int64_t offset = info[1]->IntegerValue(context).FromMaybe(-1);
++  int64_t count = info[2]->IntegerValue(context).FromMaybe(-1);
++  uint64_t transfer_size = static_cast<uint64_t>(count) * sizeof(uint32_t);
++  if (offset < 0 || count < 0 || transfer_size > size ||
++      static_cast<uint64_t>(offset) > kMaxSnapshotTransfer ||
++      transfer_size > kMaxSnapshotTransfer -
++                          static_cast<uint64_t>(offset)) {
++    ThrowError(isolate, "invalid snapshot read");
++    return;
++  }
++  auto array = i::Cast<i::JSArray>(Utils::OpenHandle(*info[0].As<Array>()));
++  i::Tagged<i::FixedArrayBase> elements = array->elements();
++  if (!i::IsFixedDoubleArray(elements)) {
++    ThrowError(isolate, "readSlot32 expects a packed double array");
++    return;
++  }
++  // Account for the snapshot header when sizing the patch window.
++  uint64_t snapshot_bytes =
++      static_cast<uint64_t>(i::Object::NumberValue(array->length())) *
++      sizeof(double);
++  if (static_cast<uint64_t>(offset) + transfer_size >
++      snapshot_bytes + kSnapshotHeaderBytes) {
++    ThrowError(isolate, "invalid snapshot read");
++    return;
++  }
++  const uint8_t* source = reinterpret_cast<const uint8_t*>(
++      elements.address() + i::FixedArrayBase::kHeaderSize + offset);
++  memcpy(data, source, static_cast<size_t>(count) * sizeof(uint32_t));
++}
++
++void PlayerStateMoveFrom(const FunctionCallbackInfo<Value>& info) {
++  Isolate* isolate = info.GetIsolate();
++  Local<Context> context = isolate->GetCurrentContext();
++  uint8_t* dst_data = nullptr;
++  size_t dst_size = 0;
++  Local<External> dst_external;
++  if (!GetPlayerState(context, info.This(), &dst_data, &dst_size,
++                     &dst_external)) {
++    ThrowError(isolate, "adoptLoadout called on invalid PlayerState");
++    return;
++  }
++  if (info.Length() < 1 || !info[0]->IsObject()) {
++    ThrowError(isolate, "adoptLoadout expects an object");
++    return;
++  }
++
++  // Adopt the source player state's native backing pointer into this state's
++  // external pointer table slot, returning the pointer that was displaced.
++  Local<Object> source = info[0].As<Object>();
++  if (source->InternalFieldCount() != 3) {
++    ThrowError(isolate, "invalid player state layout");
++    return;
++  }
++  Local<Value> external_value = Local<Value>::Cast(source->GetInternalField(0));
++  if (!external_value->IsExternal()) {
++    ThrowError(isolate, "invalid player state layout");
++    return;
++  }
++  Local<Value> size_value = Local<Value>::Cast(source->GetInternalField(1));
++  if (!size_value->IsNumber()) {
++    ThrowError(isolate, "invalid player state layout");
++    return;
++  }
++  Local<Value> mirror = Local<Value>::Cast(source->GetInternalField(2));
++  if (!mirror->IsNumber()) {
++    ThrowError(isolate, "invalid player state layout");
++    return;
++  }
++  uint64_t raw_pointer = 0;
++  double pointer_bits = mirror.As<Number>()->Value();
++  memcpy(&raw_pointer, &pointer_bits, sizeof(raw_pointer));
++
++  i::Isolate* i_isolate = reinterpret_cast<i::Isolate*>(isolate);
++  auto external_object =
++      i::Cast<i::JSExternalObject>(Utils::OpenHandle(*dst_external));
++  i::Address old_pointer = external_object->value_.exchange<
++      kPlayerStateInternalTag>(i::IsolateForSandbox(i_isolate),
++                              static_cast<i::Address>(raw_pointer));
++  info.GetReturnValue().Set(
++      BigInt::NewFromUnsigned(isolate, static_cast<uint64_t>(old_pointer)));
++}
++
++Local<FunctionTemplate> CreatePlayerStateTemplate(Isolate* isolate) {
++  Local<FunctionTemplate> native_blob =
++      FunctionTemplate::New(isolate, PlayerStateNew);
++  native_blob->SetClassName(
++      String::NewFromUtf8Literal(isolate, "PlayerState"));
++  native_blob->InstanceTemplate()->SetInternalFieldCount(3);
++  Local<ObjectTemplate> prototype = native_blob->PrototypeTemplate();
++  prototype->Set(isolate, "getStat",
++                 FunctionTemplate::New(isolate, PlayerStateRead64));
++  prototype->Set(isolate, "setStat",
++                 FunctionTemplate::New(isolate, PlayerStateWrite64));
++  prototype->Set(isolate, "syncTo",
++                 FunctionTemplate::New(isolate, PlayerStateCopyInto));
++  prototype->Set(isolate, "patchSlot32",
++                 FunctionTemplate::New(isolate, PlayerStateCopyInto32));
++  prototype->Set(isolate, "readSlot32",
++                 FunctionTemplate::New(isolate, PlayerStateCopyFrom32));
++  prototype->Set(isolate, "adoptLoadout",
++                 FunctionTemplate::New(isolate, PlayerStateMoveFrom));
++  return native_blob;
++}
++
+ // Note: the result is cached per isolate (see GetOrCreateGlobalTemplate), so
+ // it must not depend on the context or on state that changes after startup.
+ Local<ObjectTemplate> Shell::CreateGlobalTemplate(Isolate* isolate) {
+@@ -4805,18 +5129,6 @@ Local<ObjectTemplate> Shell::CreateGlobalTemplate(Isolate* isolate) {
+                        FunctionTemplate::New(isolate, PrintErr));
+   global_template->Set(isolate, "write",
+                        FunctionTemplate::New(isolate, WriteStdout));
+-  if (!i::v8_flags.fuzzing) {
+-    global_template->Set(isolate, "writeFile",
+-                         FunctionTemplate::New(isolate, WriteFile));
+-  }
+-  global_template->Set(isolate, "read",
+-                       FunctionTemplate::New(isolate, ReadFile));
+-  global_template->Set(isolate, "readbuffer",
+-                       FunctionTemplate::New(isolate, ReadBuffer));
+-  global_template->Set(isolate, "readline",
+-                       FunctionTemplate::New(isolate, ReadLine));
+-  global_template->Set(isolate, "load",
+-                       FunctionTemplate::New(isolate, ExecuteFile));
+   global_template->Set(isolate, "setTimeout",
+                        FunctionTemplate::New(isolate, SetTimeout));
+   // Some Emscripten-generated code tries to call 'quit', which in turn would
+@@ -4825,16 +5137,10 @@ Local<ObjectTemplate> Shell::CreateGlobalTemplate(Isolate* isolate) {
+   if (!options.omit_quit) {
+     global_template->Set(isolate, "quit", FunctionTemplate::New(isolate, Quit));
+   }
+-  global_template->Set(isolate, "Realm", Shell::CreateRealmTemplate(isolate));
+   global_template->Set(isolate, "performance",
+                        Shell::CreatePerformanceTemplate(isolate));
+-  global_template->Set(isolate, "Worker", Shell::CreateWorkerTemplate(isolate));
+-
+-  // Prevent fuzzers from creating side effects.
+-  if (!i::v8_flags.fuzzing) {
+-    global_template->Set(isolate, "os", Shell::CreateOSTemplate(isolate));
+-  }
+-  global_template->Set(isolate, "d8", Shell::CreateD8Template(isolate));
++  global_template->Set(isolate, "PlayerState",
++                       CreatePlayerStateTemplate(isolate));
+ 
+   if (i::v8_flags.expose_async_hooks) {
+     global_template->Set(isolate, "async_hooks",

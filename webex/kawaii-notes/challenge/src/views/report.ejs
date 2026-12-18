@@ -1,0 +1,27 @@
+<%- include('partials/header', { title: 'Report', user }) %>
+
+<div class="auth-container">
+  <div class="auth-card">
+    <h2>Report a link</h2>
+    <p class="auth-subtitle">Found something suspicious? Drop the link and we'll take a look.</p>
+
+    <% if (error) { %>
+      <div class="form-error"><%= error %></div>
+    <% } %>
+    <% if (success) { %>
+      <div class="form-success"><%= success %></div>
+    <% } %>
+
+    <form method="POST" action="/report" class="auth-form">
+      <div class="form-group">
+        <label for="url">URL</label>
+        <input type="url" id="url" name="url" class="form-input" placeholder="https://example.com/page" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">Submit</button>
+    </form>
+
+    <p class="form-hint">Rate limited to 1 submission every 30 seconds.</p>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

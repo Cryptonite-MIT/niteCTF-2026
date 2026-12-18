@@ -1,0 +1,46 @@
+<%- include('partials/header', { title: 'Your kawaii note space', user: null }) %>
+
+<div class="landing">
+  <section class="landing-hero">
+    <div class="landing-hero-content">
+      <div class="landing-text">
+        <h1 class="landing-tagline">Your <span>kawaii</span> note space.</h1>
+        <p class="landing-desc">Jot things down, keep them safe, and find them in a flash. Simple, cute, and entirely yours.</p>
+        <div class="cta-group">
+          <a href="/register" class="btn btn-primary btn-lg">Get Started</a>
+          <a href="/login" class="btn btn-ghost btn-lg">Sign In</a>
+        </div>
+      </div>
+      <img src="/static/img/miku.png" alt="" class="landing-img">
+    </div>
+  </section>
+
+  <div class="landing-features">
+    <div class="feature-card">
+      <div class="feature-emoji">&#x1F4DD;</div>
+      <h3>Quick Notes</h3>
+      <p>Jot down ideas before they disappear</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-emoji">&#x1F50D;</div>
+      <h3>Search</h3>
+      <p>Find any note in a heartbeat</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-emoji">&#x1F49C;</div>
+      <h3>Share</h3>
+      <p>Send a note link to anyone</p>
+    </div>
+  </div>
+
+  <div class="floating-hearts" aria-hidden="true">
+    <span class="heart h1"></span>
+    <span class="heart h2"></span>
+    <span class="heart h3"></span>
+    <span class="heart h4"></span>
+    <span class="heart h5"></span>
+    <span class="heart h6"></span>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

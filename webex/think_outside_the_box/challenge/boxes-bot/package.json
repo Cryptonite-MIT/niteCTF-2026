@@ -1,0 +1,12 @@
+{
+  "name": "boxes-admin-bot",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "description": "Internal Playwright visit service for the Boxes challenge",
+  "dependencies": {
+    "express": "^4.18.2",
+    "express-rate-limit": "^7.5.0",
+    "playwright": "^1.63.0"
+  }
+}

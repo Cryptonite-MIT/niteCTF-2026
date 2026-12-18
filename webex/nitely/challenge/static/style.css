@@ -1,0 +1,100 @@
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("fonts/space-grotesk-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+body {
+  margin: 0 auto;
+  padding: 16px;
+  max-width: 40rem;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #111;
+}
+
+.masthead {
+  margin: 4px 0 14px;
+}
+
+.tagline {
+  display: block;
+  margin-top: 2px;
+  color: #555;
+  font-size: 0.95rem;
+}
+
+.wordmark {
+  font-family: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+nav {
+  display: flex;
+  gap: 16px;
+  padding-bottom: 8px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #ccc;
+}
+
+a { color: #0645ad; }
+
+h1 { font-size: 1.25rem; }
+h2 { font-size: 1rem; }
+
+form { display: grid; gap: 8px; }
+label { display: grid; gap: 4px; }
+
+input {
+  padding: 6px;
+  font: inherit;
+}
+
+button {
+  padding: 6px 12px;
+  font: inherit;
+}
+
+.card {
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid #ccc;
+}
+
+.link-title a { font-weight: 600; }
+
+.muted { color: #555; }
+
+.link-meta {
+  margin: 4px 0;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+code {
+  padding: 0 2px;
+  background: #f2f2f2;
+  word-break: break-all;
+}
+
+.badge {
+  padding: 0 4px;
+  border: 1px solid #999;
+  font-size: 0.8rem;
+}
+
+.flash-error { color: #a00000; }
+
+.status-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-note {
+  color: #555;
+  font-size: 0.9rem;
+}

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= typeof title !== 'undefined' ? title + ' — Kawaii Notes' : 'Kawaii Notes' %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="icon" href="https://img.icons8.com/color/96/hatsune-miku.png" type="image/png">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+  <nav class="nav">
+    <a href="<%= (user && user.userId) ? '/notes' : '/' %>" class="nav-brand">
+      <img src="https://img.icons8.com/color/96/hatsune-miku.png" alt="" width="28" height="28">
+      Kawaii Notes
+    </a>
+    <% if (user && user.userId) { %>
+    <div class="nav-center">
+      <form action="/search" method="GET" class="search-form">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" name="q" placeholder="Search your notes..." class="search-input" autocomplete="off">
+      </form>
+    </div>
+    <div class="nav-right">
+      <span class="nav-user"><%= user.username %></span>
+      <a href="/logout" class="btn btn-ghost btn-sm">Sign out</a>
+    </div>
+    <% } else { %>
+    <div class="nav-right">
+      <a href="/login" class="btn btn-ghost btn-sm">Sign In</a>
+      <a href="/register" class="btn btn-primary btn-sm">Get Started</a>
+    </div>
+    <% } %>
+  </nav>
+  <main class="main">

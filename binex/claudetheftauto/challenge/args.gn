@@ -1,0 +1,13 @@
+is_debug = false
+target_cpu = "x64"
+v8_enable_sandbox = true
+v8_enable_pointer_compression = true
+v8_enable_memory_corruption_api = false
+v8_enable_object_print = false
+v8_enable_disassembler = false
+v8_enable_backtrace = false
+is_component_build = false
+symbol_level = 0
+v8_enable_verify_heap = false
+v8_enable_i18n_support = false
+v8_use_external_startup_data = false

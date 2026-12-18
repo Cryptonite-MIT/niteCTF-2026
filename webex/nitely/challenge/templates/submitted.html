@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Submitted{% endblock %}
+{% block content %}
+<article class="card" data-link-id="{{ link.id }}">
+  <p class="link-title">
+    {% if link.preview_html %}{{ link.preview_html|safe }}{% else %}{{ link.title }}{% endif %}
+  </p>
+  <p class="muted">{{ link.destination }}</p>
+  <p class="link-meta">
+    <span class="badge badge-{{ link.status }}" id="status-badge" data-status="{{ link.status }}">{{ link.status }}</span>
+    {% if link.status == 'pending' %}
+    <span class="status-live">
+      <span class="status-note" id="status-note" role="status">Waiting for review&hellip;</span>
+    </span>
+    {% endif %}
+    <span>{{ link.created_at }}</span>
+  </p>
+  <p class="link-meta">Link: <code>{{ request.host_url }}l/{{ link.slug }}</code></p>
+  <p class="link-meta">Status: <code>{{ request.url }}</code></p>
+</article>
+<noscript><p class="muted">Refresh this page to check again.</p></noscript>
+{% endblock %}
+{% block scripts %}
+{% if link.status == 'pending' %}
+<script src="{{ url_for('static', filename='status.js') }}" defer></script>
+{% endif %}
+{% endblock %}

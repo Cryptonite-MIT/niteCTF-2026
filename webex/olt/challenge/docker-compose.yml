@@ -1,0 +1,10 @@
+services:
+  challenge:
+    build: .
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    environment:
+      FLAG: nite{0n3_l45t_n1t3_w1th_th3_g4ng}
+    shm_size: 1g
+    restart: unless-stopped

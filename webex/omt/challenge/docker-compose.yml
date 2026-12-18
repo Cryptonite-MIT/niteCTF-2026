@@ -1,0 +1,17 @@
+name: omt
+
+services:
+  palimpsest:
+    build:
+      context: .
+    environment:
+      FLAG: nite{w41t_l3t5_d0_1t_0n3_m0r3_t1m3}
+      APP_URL: http://palimpsest.test:3000
+      READ_MS: 30000
+    ports:
+      - "8090:3000"
+    networks:
+      default:
+        aliases: [palimpsest.test, render.palimpsest.test]
+    shm_size: 512m
+    restart: unless-stopped
